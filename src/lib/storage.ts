@@ -1,11 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { parseStored, type StoredRead } from "@/lib/storedValue";
 
-export async function loadJSON<T>(key: string, fallback: T): Promise<T> {
+/** Lee un valor guardado. Si el dispositivo falla o el dato está dañado, devuelve ok: false. */
+export async function loadJSON<T>(key: string, fallback: T): Promise<StoredRead<T>> {
   try {
-    const raw = await AsyncStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    return parseStored(await AsyncStorage.getItem(key), fallback);
   } catch {
-    return fallback;
+    return { ok: false };
   }
 }
 
