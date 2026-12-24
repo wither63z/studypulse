@@ -7,25 +7,28 @@ import { applyUpdates, type Update } from "@/lib/storedValue";
  * - Si la lectura falla, la app sigue en memoria pero NUNCA sobrescribe lo guardado
  *   (antes se guardaba [] encima y se perdían todas las tareas).
  * - Los cambios hechos antes de terminar la lectura se aplican sobre lo leído.
+ * - Cada estado (cargado, se puede guardar) pertenece a una clave: si la clave cambia,
+ *   no se guarda nada hasta leer la nueva.
  */
 export function useStoredState<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(initial);
-  const [loaded, setLoaded] = useState(false);
-  const [canSave, setCanSave] = useState(false);
-  const loadedRef = useRef(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [saveKey, setSaveKey] = useState<string | null>(null);
+  const readyKey = useRef<string | null>(null);
   const pending = useRef<Update<T>[]>([]);
+  const loaded = loadedKey === key;
 
   useEffect(() => {
     let active = true;
-    loadedRef.current = false;
+    readyKey.current = null;
+    pending.current = [];
     loadJSON(key, initial).then((read) => {
       if (!active) return;
-      const base = read.ok ? read.value : initial;
-      setValue(applyUpdates(base, pending.current));
+      setValue(applyUpdates(read.ok ? read.value : initial, pending.current));
       pending.current = [];
-      loadedRef.current = true;
-      setCanSave(read.ok);
-      setLoaded(true);
+      readyKey.current = key;
+      setSaveKey(read.ok ? key : null);
+      setLoadedKey(key);
     });
     return () => {
       active = false;
@@ -34,13 +37,16 @@ export function useStoredState<T>(key: string, initial: T) {
   }, [key]);
 
   useEffect(() => {
-    if (loaded && canSave) saveJSON(key, value);
-  }, [key, value, loaded, canSave]);
+    if (loaded && saveKey === key) saveJSON(key, value);
+  }, [key, value, loaded, saveKey]);
 
-  const update = useCallback((next: Update<T>) => {
-    if (loadedRef.current) setValue(next);
-    else pending.current.push(next);
-  }, []);
+  const update = useCallback(
+    (next: Update<T>) => {
+      if (readyKey.current === key) setValue(next);
+      else pending.current.push(next);
+    },
+    [key],
+  );
 
   return [value, update, loaded] as const;
 }

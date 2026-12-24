@@ -1,7 +1,12 @@
 // Lógica pura del guardado local (sin AsyncStorage), para poder probarla sin el teléfono.
 
-/** Resultado de leer el dispositivo: `ok: false` = no se pudo leer y NO hay que sobrescribir. */
-export type StoredRead<T> = { ok: true; value: T } | { ok: false };
+/**
+ * Resultado de leer el dispositivo:
+ * - ok: true → valor listo para usar y se puede guardar encima.
+ * - ok: false con `corrupt` → el texto guardado está dañado; hay que respaldarlo antes de sobrescribir.
+ * - ok: false sin `corrupt` → no se pudo leer; NO hay que sobrescribir.
+ */
+export type StoredRead<T> = { ok: true; value: T } | { ok: false; corrupt?: string };
 
 /** Lo leído de AsyncStorage: null (nunca se guardó) usa el valor inicial; texto dañado no es "vacío". */
 export function parseStored<T>(raw: string | null, fallback: T): StoredRead<T> {
@@ -9,7 +14,7 @@ export function parseStored<T>(raw: string | null, fallback: T): StoredRead<T> {
   try {
     return { ok: true, value: JSON.parse(raw) as T };
   } catch {
-    return { ok: false };
+    return { ok: false, corrupt: raw };
   }
 }
 
@@ -19,3 +24,6 @@ export type Update<T> = T | ((previous: T) => T);
 export function applyUpdates<T>(value: T, updates: readonly Update<T>[]): T {
   return updates.reduce<T>((acc, u) => (typeof u === "function" ? (u as (p: T) => T)(acc) : u), value);
 }
+
+/** Clave donde se guarda una copia del texto dañado antes de volver a escribir. */
+export const corruptBackupKey = (key: string) => `${key}.dañado`;
