@@ -4,9 +4,10 @@
  * Resultado de leer el dispositivo:
  * - ok: true → valor listo para usar y se puede guardar encima.
  * - ok: false con `corrupt` → el texto guardado está dañado; hay que respaldarlo antes de sobrescribir.
- * - ok: false sin `corrupt` → no se pudo leer; NO hay que sobrescribir.
+ * - ok: false sin `corrupt` → no se pudo leer o respaldar; NO hay que sobrescribir. Si trae `value`,
+ *   es lo que sí se pudo recuperar, para mostrarlo sin guardarlo.
  */
-export type StoredRead<T> = { ok: true; value: T } | { ok: false; corrupt?: string };
+export type StoredRead<T> = { ok: true; value: T } | { ok: false; corrupt?: string; value?: T };
 
 /** Lo leído de AsyncStorage: null (nunca se guardó) usa el valor inicial; texto dañado no es "vacío". */
 export function parseStored<T>(raw: string | null, fallback: T): StoredRead<T> {
@@ -37,5 +38,8 @@ export function sanitizeList<T>(check: (x: unknown) => x is T): Sanitize<T[]> {
   };
 }
 
-/** Clave donde se guarda una copia del texto dañado antes de volver a escribir. */
-export const corruptBackupKey = (key: string) => `${key}.dañado`;
+/**
+ * Clave donde se guarda una copia del texto dañado antes de volver a escribir. Lleva la hora
+ * para que un segundo problema no pise la copia anterior: «studypulse:tasks.dañado.1766620000000».
+ */
+export const corruptBackupKey = (key: string, now: number = Date.now()) => `${key}.dañado.${now}`;

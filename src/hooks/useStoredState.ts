@@ -15,17 +15,18 @@ export function useStoredState<T>(key: string, initial: T, sanitize?: Sanitize<T
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [saveKey, setSaveKey] = useState<string | null>(null);
   const readyKey = useRef<string | null>(null);
-  const pending = useRef<Update<T>[]>([]);
+  // Cada cambio pendiente recuerda su clave, para no aplicarlo nunca a los datos de otra.
+  const pending = useRef<{ key: string; next: Update<T> }[]>([]);
   const loaded = loadedKey === key;
 
   useEffect(() => {
     let active = true;
     readyKey.current = null;
-    pending.current = [];
     loadJSON(key, initial, sanitize).then((read) => {
       if (!active) return;
-      setValue(applyUpdates(read.ok ? read.value : initial, pending.current));
-      pending.current = [];
+      const mine = pending.current.filter((p) => p.key === key).map((p) => p.next);
+      pending.current = pending.current.filter((p) => p.key !== key);
+      setValue(applyUpdates(read.ok ? read.value : (read.value ?? initial), mine));
       readyKey.current = key;
       setSaveKey(read.ok ? key : null);
       setLoadedKey(key);
@@ -43,7 +44,7 @@ export function useStoredState<T>(key: string, initial: T, sanitize?: Sanitize<T
   const update = useCallback(
     (next: Update<T>) => {
       if (readyKey.current === key) setValue(next);
-      else pending.current.push(next);
+      else pending.current.push({ key, next });
     },
     [key],
   );

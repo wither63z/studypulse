@@ -14,7 +14,8 @@ test("datos guardados se recuperan tal cual", () => {
 
 test("datos dañados NO se tratan como lista vacía: se devuelven para respaldarlos", () => {
   assert.deepEqual(parseStored("[{roto", []), { ok: false, corrupt: "[{roto" });
-  assert.equal(corruptBackupKey("studypulse:tasks"), "studypulse:tasks.dañado");
+  assert.equal(corruptBackupKey("studypulse:tasks", 5), "studypulse:tasks.dañado.5");
+  assert.match(corruptBackupKey("k"), /^k\.dañado\.\d+$/);
 });
 
 test("los cambios hechos antes de terminar la lectura se suman a lo leído", () => {
