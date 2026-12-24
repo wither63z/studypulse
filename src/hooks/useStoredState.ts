@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadJSON, saveJSON } from "@/lib/storage";
-import { applyUpdates, type Update } from "@/lib/storedValue";
+import { applyUpdates, type Sanitize, type Update } from "@/lib/storedValue";
 
 /**
  * useState que se guarda automáticamente en el dispositivo.
@@ -10,7 +10,7 @@ import { applyUpdates, type Update } from "@/lib/storedValue";
  * - Cada estado (cargado, se puede guardar) pertenece a una clave: si la clave cambia,
  *   no se guarda nada hasta leer la nueva.
  */
-export function useStoredState<T>(key: string, initial: T) {
+export function useStoredState<T>(key: string, initial: T, sanitize?: Sanitize<T>) {
   const [value, setValue] = useState<T>(initial);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [saveKey, setSaveKey] = useState<string | null>(null);
@@ -22,7 +22,7 @@ export function useStoredState<T>(key: string, initial: T) {
     let active = true;
     readyKey.current = null;
     pending.current = [];
-    loadJSON(key, initial).then((read) => {
+    loadJSON(key, initial, sanitize).then((read) => {
       if (!active) return;
       setValue(applyUpdates(read.ok ? read.value : initial, pending.current));
       pending.current = [];

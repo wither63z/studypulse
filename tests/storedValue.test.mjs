@@ -24,3 +24,13 @@ test("los cambios hechos antes de terminar la lectura se suman a lo leído", () 
   assert.deepEqual(applyUpdates(leido, []), leido);
   assert.deepEqual(applyUpdates(leido, [[{ id: "z" }]]), [{ id: "z" }]);
 });
+
+test("sanitizeList conserva lo válido y avisa si descartó algo", async () => {
+  const { sanitizeList } = await import("../src/lib/storedValue.ts");
+  const esTarea = (t) => Boolean(t) && typeof t.id === "string";
+  const limpiar = sanitizeList(esTarea);
+  assert.deepEqual(limpiar([{ id: "a" }, { id: "b" }]), { value: [{ id: "a" }, { id: "b" }], lossy: false });
+  assert.deepEqual(limpiar([{ id: "a" }, { viejo: 1 }]), { value: [{ id: "a" }], lossy: true });
+  assert.deepEqual(limpiar({ tareas: [] }), { value: [], lossy: true });
+  assert.deepEqual(limpiar(null), { value: [], lossy: false });
+});

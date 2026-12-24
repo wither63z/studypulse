@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { STORAGE_KEYS, TASKS } from "@/config";
 import { useStoredState } from "@/hooks/useStoredState";
 import { newId } from "@/lib/dates";
+import { sanitizeList } from "@/lib/storedValue";
 import type { StudySession, Task } from "@/types";
 
 type NewTask = Pick<Task, "title" | "subject" | "dueDate">;
@@ -23,11 +24,14 @@ const Ctx = createContext<StudyData | null>(null);
 const isTask = (t: any): t is Task => t && typeof t.id === "string" && typeof t.title === "string" && typeof t.dueDate === "string";
 const isSession = (s: any): s is StudySession => s && typeof s.minutes === "number" && typeof s.finishedAt === "string";
 const safeList = <T,>(v: unknown, check: (x: any) => x is T): T[] => (Array.isArray(v) ? v.filter(check) : []);
+// Al leer: lo que no sirve se respalda en «<clave>.dañado» antes de que un guardado lo pise.
+const sanitizeTasks = sanitizeList(isTask);
+const sanitizeSessions = sanitizeList(isSession);
 
 /** Datos compartidos por las tres pantallas, guardados en el dispositivo. */
 export function StudyDataProvider({ children }: { children: ReactNode }) {
-  const [rawTasks, setTasks, tasksLoaded] = useStoredState<Task[]>(STORAGE_KEYS.tasks, []);
-  const [rawSessions, setSessions, sessionsLoaded] = useStoredState<StudySession[]>(STORAGE_KEYS.sessions, []);
+  const [rawTasks, setTasks, tasksLoaded] = useStoredState<Task[]>(STORAGE_KEYS.tasks, [], sanitizeTasks);
+  const [rawSessions, setSessions, sessionsLoaded] = useStoredState<StudySession[]>(STORAGE_KEYS.sessions, [], sanitizeSessions);
   const tasks = safeList(rawTasks, isTask);
   const sessions = safeList(rawSessions, isSession);
 

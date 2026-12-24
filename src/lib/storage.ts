@@ -1,17 +1,25 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { corruptBackupKey, parseStored, type StoredRead } from "@/lib/storedValue";
+import { corruptBackupKey, parseStored, type Sanitize, type StoredRead } from "@/lib/storedValue";
 
 /**
  * Lee un valor guardado.
- * - Dato dañado: copia el texto a `<clave>.dañado` y, si la copia se guardó, sigue con el valor inicial.
+ * - Dato dañado o con forma inesperada (algo que `sanitize` descarta): copia el texto original a
+ *   `<clave>.dañado` y, si la copia se guardó, sigue con lo que sí sirve.
  * - Fallo de lectura (o la copia no se pudo guardar): ok: false, para no sobrescribir nada.
  */
-export async function loadJSON<T>(key: string, fallback: T): Promise<StoredRead<T>> {
+export async function loadJSON<T>(key: string, fallback: T, sanitize?: Sanitize<T>): Promise<StoredRead<T>> {
   try {
-    const read = parseStored(await AsyncStorage.getItem(key), fallback);
-    if (read.ok || read.corrupt === undefined) return read;
-    await AsyncStorage.setItem(corruptBackupKey(key), read.corrupt);
-    return { ok: true, value: fallback };
+    const raw = await AsyncStorage.getItem(key);
+    const read = parseStored<unknown>(raw, fallback);
+    if (!read.ok) {
+      if (read.corrupt === undefined) return read;
+      await AsyncStorage.setItem(corruptBackupKey(key), read.corrupt);
+      return { ok: true, value: fallback };
+    }
+    if (!sanitize) return { ok: true, value: read.value as T };
+    const clean = sanitize(read.value);
+    if (clean.lossy && raw !== null) await AsyncStorage.setItem(corruptBackupKey(key), raw);
+    return { ok: true, value: clean.value };
   } catch {
     return { ok: false };
   }

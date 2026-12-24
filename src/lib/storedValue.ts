@@ -25,5 +25,17 @@ export function applyUpdates<T>(value: T, updates: readonly Update<T>[]): T {
   return updates.reduce<T>((acc, u) => (typeof u === "function" ? (u as (p: T) => T)(acc) : u), value);
 }
 
+/** Limpia lo leído: devuelve el valor usable y si se descartó algo (lossy). */
+export type Sanitize<T> = (raw: unknown) => { value: T; lossy: boolean };
+
+/** Lista: conserva solo los elementos válidos y avisa si descartó alguno o si no era una lista. */
+export function sanitizeList<T>(check: (x: unknown) => x is T): Sanitize<T[]> {
+  return (raw) => {
+    if (!Array.isArray(raw)) return { value: [], lossy: raw !== null && raw !== undefined };
+    const value = raw.filter(check);
+    return { value, lossy: value.length !== raw.length };
+  };
+}
+
 /** Clave donde se guarda una copia del texto dañado antes de volver a escribir. */
 export const corruptBackupKey = (key: string) => `${key}.dañado`;
